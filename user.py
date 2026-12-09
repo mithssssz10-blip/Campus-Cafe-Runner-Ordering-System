@@ -1,256 +1,250 @@
-{
- "cells": [
-  {
-   "cell_type": "code",
-   "execution_count": 6,
-   "id": "4924be26",
-   "metadata": {},
-   "outputs": [],
-   "source": [
-    "\"\"\"Core user and menu model classes for the Campus Cafe & Runner Ordering System.\"\"\"\n",
-    "\n",
-    "\n",
-    "class User:\n",
-    "    \"\"\"Base class representing a system user account.\"\"\"\n",
-    "\n",
-    "    total_users: int = 0  # [R2] Shared class attribute tracking total users\n",
-    "\n",
-    "    def __init__(\n",
-    "        self,\n",
-    "        user_id: str,\n",
-    "        name: str,\n",
-    "        email: str,\n",
-    "        phone_number: str,\n",
-    "        address: str = \"\",\n",
-    "    ) -> None:\n",
-    "        \"\"\"Initialize a User instance and increment the shared user counter.\"\"\"\n",
-    "        self.user_id = user_id  # [R1]\n",
-    "        self.name = name\n",
-    "        self.email = email\n",
-    "        self.phone_number = phone_number\n",
-    "        self.address = address\n",
-    "        self.is_logged_in = False\n",
-    "        User.total_users += 1\n",
-    "\n",
-    "    def login(self) -> bool:\n",
-    "        \"\"\"Mark the user as logged in.\"\"\"\n",
-    "        self.is_logged_in = True\n",
-    "        return self.is_logged_in\n",
-    "\n",
-    "    def logout(self) -> None:\n",
-    "        \"\"\"Mark the user as logged out.\"\"\"\n",
-    "        self.is_logged_in = False\n",
-    "\n",
-    "    def update_profile(\n",
-    "        self,\n",
-    "        name: str | None = None,\n",
-    "        email: str | None = None,\n",
-    "        phone_number: str | None = None,\n",
-    "        address: str | None = None,\n",
-    "    ) -> None:\n",
-    "        \"\"\"Update basic profile details when new values are provided.\"\"\"\n",
-    "        if name:\n",
-    "            self.name = name\n",
-    "        if email:\n",
-    "            self.email = email\n",
-    "        if phone_number:\n",
-    "            self.phone_number = phone_number\n",
-    "        if address is not None:\n",
-    "            self.address = address\n",
-    "\n",
-    "    def validate_content(self) -> bool:\n",
-    "        \"\"\"Check that required user fields are non-empty.\"\"\"\n",
-    "        return bool(self.user_id and self.name and self.email and self.phone_number)\n",
-    "\n",
-    "    def to_dict(self) -> dict:\n",
-    "        \"\"\"Serialize user attributes into a dictionary.\"\"\"\n",
-    "        return {\n",
-    "            \"user_id\": self.user_id,\n",
-    "            \"name\": self.name,\n",
-    "            \"email\": self.email,\n",
-    "            \"phone_number\": self.phone_number,\n",
-    "            \"address\": self.address,\n",
-    "            \"is_logged_in\": self.is_logged_in,\n",
-    "        }\n",
-    "\n",
-    "\n",
-    "class Customer(User):\n",
-    "    \"\"\"Represents a campus customer who browses menus and places orders.\"\"\"\n",
-    "\n",
-    "    default_loyalty_points: int = 0  # [R2] Shared default starting points\n",
-    "\n",
-    "    def __init__(\n",
-    "        self,\n",
-    "        user_id: str,\n",
-    "        name: str,\n",
-    "        email: str,\n",
-    "        phone_number: str,\n",
-    "        delivery_address: str,\n",
-    "        loyalty_points: int | None = None,\n",
-    "    ) -> None:\n",
-    "        \"\"\"Initialize a Customer with delivery address and loyalty points.\"\"\"\n",
-    "        super().__init__(user_id, name, email, phone_number, delivery_address)\n",
-    "        self.delivery_address = delivery_address\n",
-    "        self.loyalty_points = (\n",
-    "            Customer.default_loyalty_points if loyalty_points is None else loyalty_points\n",
-    "        )\n",
-    "        self.orders = []  # [R1] Links Customer to FoodOrder objects\n",
-    "\n",
-    "    def view_menu(self, menu: \"Menu\") -> list[\"MenuItem\"]:\n",
-    "        \"\"\"Return all menu items currently available in the given menu.\"\"\"\n",
-    "        return [item for item in menu.get_menu_items() if item.is_available()]\n",
-    "\n",
-    "    def add_loyalty_points(self, points: int) -> None:\n",
-    "        \"\"\"Add earned loyalty points to the customer's balance.\"\"\"\n",
-    "        if points > 0:\n",
-    "            self.loyalty_points += points\n",
-    "\n",
-    "    def redeem_loyalty_points(self, points: int) -> bool:\n",
-    "        \"\"\"Redeem loyalty points if the customer has enough balance.\"\"\"\n",
-    "        if 0 < points <= self.loyalty_points:\n",
-    "            self.loyalty_points -= points\n",
-    "            return True\n",
-    "        return False\n",
-    "\n",
-    "    def update_address(self, new_address: str) -> None:\n",
-    "        \"\"\"Update the customer's default delivery location.\"\"\"\n",
-    "        if new_address:\n",
-    "            self.delivery_address = new_address\n",
-    "            self.address = new_address\n",
-    "\n",
-    "    def to_dict(self) -> dict:\n",
-    "        \"\"\"Serialize customer attributes including loyalty points.\"\"\"\n",
-    "        data = super().to_dict()\n",
-    "        data.update(\n",
-    "            {\n",
-    "                \"delivery_address\": self.delivery_address,\n",
-    "                \"loyalty_points\": self.loyalty_points,\n",
-    "            }\n",
-    "        )\n",
-    "        return data\n",
-    "\n",
-    "\n",
-    "class MenuItem:\n",
-    "    \"\"\"Represents a single food or beverage item offered by a cafe.\"\"\"\n",
-    "\n",
-    "    currency: str = \"MYR\"  # [R2] Shared currency attribute across menu items\n",
-    "\n",
-    "    def __init__(\n",
-    "        self,\n",
-    "        item_id: str,\n",
-    "        item_name: str,\n",
-    "        description: str,\n",
-    "        price: float,\n",
-    "        category: str,\n",
-    "        availability: bool = True,\n",
-    "    ) -> None:\n",
-    "        \"\"\"Initialize a MenuItem with pricing, category, and availability.\"\"\"\n",
-    "        self.item_id = item_id\n",
-    "        self.item_name = item_name\n",
-    "        self.description = description\n",
-    "        self.price = float(price)\n",
-    "        self.category = category\n",
-    "        self.availability = bool(availability)\n",
-    "\n",
-    "    def update_details(\n",
-    "        self,\n",
-    "        item_name: str | None = None,\n",
-    "        description: str | None = None,\n",
-    "        price: float | None = None,\n",
-    "        category: str | None = None,\n",
-    "        availability: bool | None = None,\n",
-    "    ) -> None:\n",
-    "        \"\"\"Update fields of the menu item.\"\"\"\n",
-    "        if item_name:\n",
-    "            self.item_name = item_name\n",
-    "        if description is not None:\n",
-    "            self.description = description\n",
-    "        if price is not None and price >= 0:\n",
-    "            self.price = float(price)\n",
-    "        if category:\n",
-    "            self.category = category\n",
-    "        if availability is not None:\n",
-    "            self.availability = bool(availability)\n",
-    "\n",
-    "    def set_availability(self, status: bool) -> None:\n",
-    "        \"\"\"Set whether this menu item is currently available.\"\"\"\n",
-    "        self.availability = bool(status)\n",
-    "\n",
-    "    def is_available(self) -> bool:\n",
-    "        \"\"\"Return True if the menu item is available to order.\"\"\"\n",
-    "        return self.availability\n",
-    "\n",
-    "    def get_price(self) -> float:\n",
-    "        \"\"\"Return the price of the menu item.\"\"\"\n",
-    "        return self.price\n",
-    "\n",
-    "    def set_price(self, price: float) -> None:\n",
-    "        \"\"\"Update the item price if non-negative.\"\"\"\n",
-    "        if price >= 0:\n",
-    "            self.price = float(price)\n",
-    "\n",
-    "\n",
-    "class Menu:\n",
-    "    \"\"\"Represents a cafe menu containing a collection of MenuItem objects.\"\"\"\n",
-    "\n",
-    "    menu_count: int = 0  # [R2] Shared counter of Menu instances created\n",
-    "\n",
-    "    def __init__(self, menu_id: str, cafe_name: str, items: list[MenuItem] | None = None) -> None:\n",
-    "        \"\"\"Initialize a Menu and optionally populate it with MenuItem objects.\"\"\"\n",
-    "        self.menu_id = menu_id\n",
-    "        self.cafe_name = cafe_name\n",
-    "        self.items: list[MenuItem] = list(items) if items else []  # [R1] Aggregates MenuItem\n",
-    "        Menu.menu_count += 1\n",
-    "\n",
-    "    def add_item(self, item: MenuItem) -> None:\n",
-    "        \"\"\"Add a MenuItem to the menu.\"\"\"\n",
-    "        self.items.append(item)\n",
-    "\n",
-    "    def remove_item(self, item_id: str) -> bool:\n",
-    "        \"\"\"Remove a MenuItem by ID; return True if removed.\"\"\"\n",
-    "        for index, item in enumerate(self.items):\n",
-    "            if item.item_id == item_id:\n",
-    "                del self.items[index]\n",
-    "                return True\n",
-    "        return False\n",
-    "\n",
-    "    def get_menu_items(self) -> list[MenuItem]:\n",
-    "        \"\"\"Return all items in the menu.\"\"\"\n",
-    "        return list(self.items)\n",
-    "\n",
-    "    def get_item_by_category(self, category: str) -> list[MenuItem]:\n",
-    "        \"\"\"Return items matching a given category (case-insensitive).\"\"\"\n",
-    "        target = category.strip().lower()\n",
-    "        return [item for item in self.items if item.category.lower() == target]\n",
-    "\n",
-    "    def find_item_by_id(self, item_id: str) -> MenuItem | None:\n",
-    "        \"\"\"Find and return a MenuItem by its ID, or None if not found.\"\"\"\n",
-    "        for item in self.items:\n",
-    "            if item.item_id == item_id:\n",
-    "                return item\n",
-    "        return None"
-   ]
-  }
- ],
- "metadata": {
-  "kernelspec": {
-   "display_name": "Python 3",
-   "language": "python",
-   "name": "python3"
-  },
-  "language_info": {
-   "codemirror_mode": {
-    "name": "ipython",
-    "version": 3
-   },
-   "file_extension": ".py",
-   "mimetype": "text/x-python",
-   "name": "python",
-   "nbconvert_exporter": "python",
-   "pygments_lexer": "ipython3",
-   "version": "3.12.10"
-  }
- },
- "nbformat": 4,
- "nbformat_minor": 5
-}
+"""Core user and menu model classes for the Campus Cafe & Runner Ordering System."""
+
+
+class User:
+    """Base class representing a system user account."""
+
+    total_users: int = 0  # [R2] Shared class attribute tracking total users
+
+    def __init__(
+        self,
+        user_id: str,
+        name: str,
+        email: str,
+        phone_number: str,
+        address: str = "",
+    ) -> None:
+        """Initialize a User instance and increment the shared user counter."""
+        self.user_id = user_id  # [R1]
+        self.name = name
+        self.email = email
+        self.phone_number = phone_number
+        self.address = address
+        self.is_logged_in = False
+        User.total_users += 1
+
+    def login(self) -> bool:
+        """Mark the user as logged in."""
+        self.is_logged_in = True
+        return self.is_logged_in
+
+    def logout(self) -> None:
+        """Mark the user as logged out."""
+        self.is_logged_in = False
+
+    def update_profile(
+        self,
+        name: str | None = None,
+        email: str | None = None,
+        phone_number: str | None = None,
+        address: str | None = None,
+    ) -> None:
+        """Update basic profile details when new values are provided."""
+        if name:
+            self.name = name
+        if email:
+            self.email = email
+        if phone_number:
+            self.phone_number = phone_number
+        if address is not None:
+            self.address = address
+
+    def validate_content(self) -> bool:
+        """Check that required user fields are non-empty."""
+        return bool(self.user_id and self.name and self.email and self.phone_number)
+
+    def to_dict(self) -> dict:
+        """Serialize user attributes into a dictionary."""
+        return {
+            "user_id": self.user_id,
+            "name": self.name,
+            "email": self.email,
+            "phone_number": self.phone_number,
+            "address": self.address,
+            "is_logged_in": self.is_logged_in,
+        }
+
+
+class Customer(User):
+    """Represents a campus customer who browses menus and places orders."""
+
+    default_loyalty_points: int = 0  # [R2] Shared default starting points
+
+    def __init__(
+        self,
+        user_id: str,
+        name: str,
+        email: str,
+        phone_number: str,
+        delivery_address: str,
+        loyalty_points: int | None = None,
+    ) -> None:
+        """Initialize a Customer with delivery address and loyalty points."""
+        super().__init__(user_id, name, email, phone_number, delivery_address)
+        self.delivery_address = delivery_address
+        self.loyalty_points = (
+            Customer.default_loyalty_points if loyalty_points is None else loyalty_points
+        )
+        self.orders = []  # [R1] Links Customer to FoodOrder objects
+
+    def view_menu(self, menu: "Menu") -> list["MenuItem"]:
+        """Return all menu items currently available in the given menu."""
+        return [item for item in menu.get_menu_items() if item.is_available()]
+
+    def add_loyalty_points(self, points: int) -> None:
+        """Add earned loyalty points to the customer's balance."""
+        if points > 0:
+            self.loyalty_points += points
+
+    def redeem_loyalty_points(self, points: int) -> bool:
+        """Redeem loyalty points if the customer has enough balance."""
+        if 0 < points <= self.loyalty_points:
+            self.loyalty_points -= points
+            return True
+        return False
+
+    def update_address(self, new_address: str) -> None:
+        """Update the customer's default delivery location."""
+        if new_address:
+            self.delivery_address = new_address
+            self.address = new_address
+
+    def to_dict(self) -> dict:
+        """Serialize customer attributes including loyalty points."""
+        data = super().to_dict()
+        data.update(
+            {
+                "delivery_address": self.delivery_address,
+                "loyalty_points": self.loyalty_points,
+            }
+        )
+        return data
+
+class VIPCustomer(Customer):  # [R5] Grandchild: User -> Customer -> VIPCustomer
+    """Represents a VIP campus customer who earns double loyalty points."""  # [R10]
+
+    def __init__(
+        self,
+        user_id: str,
+        name: str,
+        email: str,
+        phone_number: str,
+        delivery_address: str,
+        loyalty_points: int | None = None,
+        tier: str = "Gold",
+    ) -> None:
+        """Initialize a VIPCustomer using super().__init__()."""
+        super().__init__(
+            user_id,
+            name,
+            email,
+            phone_number,
+            delivery_address,
+            loyalty_points,
+        )  # [R5]
+        self.tier = tier
+
+    def add_loyalty_points(self, points: int) -> None:
+        """Award 2x loyalty points for VIP customers."""
+        super().add_loyalty_points(points * 2)  # [R5]
+
+
+class MenuItem:
+    """Represents a single food or beverage item offered by a cafe."""
+
+    currency: str = "MYR"  # [R2] Shared currency attribute across menu items
+
+    def __init__(
+        self,
+        item_id: str,
+        item_name: str,
+        description: str,
+        price: float,
+        category: str,
+        availability: bool = True,
+    ) -> None:
+        """Initialize a MenuItem with pricing, category, and availability."""
+        self.item_id = item_id
+        self.item_name = item_name
+        self.description = description
+        self.price = float(price)
+        self.category = category
+        self.availability = bool(availability)
+
+    def update_details(
+        self,
+        item_name: str | None = None,
+        description: str | None = None,
+        price: float | None = None,
+        category: str | None = None,
+        availability: bool | None = None,
+    ) -> None:
+        """Update fields of the menu item."""
+        if item_name:
+            self.item_name = item_name
+        if description is not None:
+            self.description = description
+        if price is not None and price >= 0:
+            self.price = float(price)
+        if category:
+            self.category = category
+        if availability is not None:
+            self.availability = bool(availability)
+
+    def set_availability(self, status: bool) -> None:
+        """Set whether this menu item is currently available."""
+        self.availability = bool(status)
+
+    def is_available(self) -> bool:
+        """Return True if the menu item is available to order."""
+        return self.availability
+
+    def get_price(self) -> float:
+        """Return the price of the menu item."""
+        return self.price
+
+    def set_price(self, price: float) -> None:
+        """Update the item price if non-negative."""
+        if price >= 0:
+            self.price = float(price)
+
+
+class Menu:
+    """Represents a cafe menu containing a collection of MenuItem objects."""
+
+    menu_count: int = 0  # [R2] Shared counter of Menu instances created
+
+    def __init__(self, menu_id: str, cafe_name: str, items: list[MenuItem] | None = None) -> None:
+        """Initialize a Menu and optionally populate it with MenuItem objects."""
+        self.menu_id = menu_id
+        self.cafe_name = cafe_name
+        self.items: list[MenuItem] = list(items) if items else []  # [R1] Aggregates MenuItem
+        Menu.menu_count += 1
+
+    def add_item(self, item: MenuItem) -> None:
+        """Add a MenuItem to the menu."""
+        self.items.append(item)
+
+    def remove_item(self, item_id: str) -> bool:
+        """Remove a MenuItem by ID; return True if removed."""
+        for index, item in enumerate(self.items):
+            if item.item_id == item_id:
+                del self.items[index]
+                return True
+        return False
+
+    def get_menu_items(self) -> list[MenuItem]:
+        """Return all items in the menu."""
+        return list(self.items)
+
+    def get_item_by_category(self, category: str) -> list[MenuItem]:
+        """Return items matching a given category (case-insensitive)."""
+        target = category.strip().lower()
+        return [item for item in self.items if item.category.lower() == target]
+
+    def find_item_by_id(self, item_id: str) -> MenuItem | None:
+        """Find and return a MenuItem by its ID, or None if not found."""
+        for item in self.items:
+            if item.item_id == item_id:
+                return item
+        return None

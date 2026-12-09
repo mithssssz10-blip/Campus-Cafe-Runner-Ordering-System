@@ -2,13 +2,15 @@ from typing import ClassVar
 
 
 class Order:
-    _order_counter: ClassVar[int] = 0
+    """Generates and stores formatted sequential order IDs."""  # [R10]
 
-    def __init__(self, order_id: str | None = None) -> None:
+    _order_counter: ClassVar[int] = 0  # [R2]
+
+    def __init__(self, order_id: str | None = None) -> None:  # [R2]
         self._order_id: str = order_id if order_id else self.next_order_id()
 
     @classmethod
-    def next_order_id(cls) -> str:
+    def next_order_id(cls) -> str:  # [R7] @classmethod
         cls._order_counter += 1
         return f"ORD-{cls._order_counter:04d}"
 
@@ -18,22 +20,24 @@ class Order:
 
 
 class Runner:
-    _runner_count: ClassVar[int] = 0
+    """Represents a campus delivery runner with availability and rating validation."""  # [R10]
+
+    _runner_count: ClassVar[int] = 0  # [R2]
     _valid_zones: ClassVar[set[str]] = {"Z1", "Z2", "Z3", "NORTH", "SOUTH", "LIBRARY"}
 
-    def __init__(self, runner_name: str, is_available: bool = True, rating: float = 5.0) -> None:
+    def __init__(self, runner_name: str, is_available: bool = True, rating: float = 5.0) -> None:  # [R2]
         if not isinstance(runner_name, str) or not runner_name.strip():
             raise ValueError("Runner name cannot be empty.")
         self._runner_name: str = runner_name.strip()
         self._is_available: bool = bool(is_available)
         self._rating: float = 0.0
-        self.set_rating(rating)
+        self.rating = rating  # [R3] Uses @property setter
 
         Runner._runner_count += 1
         self._total_runners: int = Runner._runner_count
 
     @staticmethod
-    def is_valid_campus_zone(zone_id: str) -> bool:
+    def is_valid_campus_zone(zone_id: str) -> bool:  # [R7] @staticmethod
         return isinstance(zone_id, str) and zone_id.strip().upper() in Runner._valid_zones
 
     @property
@@ -41,12 +45,27 @@ class Runner:
         return self._runner_name
 
     @property
-    def is_available(self) -> bool:
+    def is_available(self) -> bool:  # [R3] Private attribute 1
         return self._is_available
 
     @is_available.setter
-    def is_available(self, value: bool) -> None:
-        self._is_available = bool(value)
+    def is_available(self, value: bool) -> None:  # [R3]
+        if not isinstance(value, bool):
+            raise ValueError("Availability must be a boolean (True or False).")
+        self._is_available = value
+
+    @property
+    def rating(self) -> float:  # [R3] Private attribute 2
+        return self._rating
+
+    @rating.setter
+    def rating(self, rating: float) -> None:  # [R3] Rejects ratings outside 0.0..5.0
+        if isinstance(rating, bool) or not isinstance(rating, (int, float)):
+            raise ValueError("Rating must be a number between 0.0 and 5.0.")
+        val = float(rating)
+        if not (0.0 <= val <= 5.0):
+            raise ValueError("Rating must be between 0.0 and 5.0.")
+        self._rating = round(val, 2)
 
     @property
     def total_runners(self) -> int:
@@ -56,23 +75,4 @@ class Runner:
         return self._rating
 
     def set_rating(self, rating: float) -> None:
-        if isinstance(rating, bool) or not isinstance(rating, (int, float)):
-            raise ValueError("Rating must be a number between 0.0 and 5.0.")
-        val = float(rating)
-        if not (0.0 <= val <= 5.0):
-            raise ValueError("Rating must be between 0.0 and 5.0.")
-        self._rating = round(val, 2)
-
-
-if __name__ == "__main__":
-    o1 = Order()
-    o2 = Order()
-    r1 = Runner("Aiman", is_available=True, rating=4.5)
-    r1.set_rating(4.8)
-
-    print("Order 1 ID:", o1.order_id)
-    print("Order 2 ID:", o2.order_id)
-    print("Runner:", r1.runner_name, "| Available:", r1.is_available, "| Rating:", r1.get_rating())
-    print("Total runners:", r1.total_runners)
-    print("Valid zone Z1:", Runner.is_valid_campus_zone("Z1"))
-    print("Valid zone INVALID:", Runner.is_valid_campus_zone("INVALID"))0
+        self.rating = rating

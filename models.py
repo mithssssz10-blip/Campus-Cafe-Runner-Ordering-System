@@ -98,8 +98,11 @@ class Delivery:
 
 
 class OrderService:
-    """Coordinates order checkout and delivery."""
+    """Coordinates order checkout and delivery.""" #[R10]
 
+    def __init__(self): #[R2]
+        self.completed_checkouts = 0
+        
     def checkout(self, order, delivery, runner, payment):
         order.confirm_order()
         delivery.assign_runner(runner)
@@ -115,3 +118,6 @@ class OrderService:
             "delivery_status": delivery.track_delivery(),
             "payment_status": payment_status
         }
+
+    def place_order(self, order, delivery, runner, payment):
+        return self.checkout(order,delivery, runner, payment)

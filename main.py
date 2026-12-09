@@ -2,7 +2,7 @@
 # main.py
 
 from gui import CafeGUI
-from services import OrderService
+from models import OrderService
 
 
 def main():
